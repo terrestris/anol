@@ -15,12 +15,13 @@ import { toStaTimestamp, timeWindow } from './time.js';
 const MAX_CONCURRENCY = 4;
 
 /**
- * `Datastream/id in (...)` grows with the number of sensors. Past this many the
- * filter is dropped rather than risking a url the server truncates or rejects;
- * availability is then reported for the whole service instead of the layer,
- * which is a wrong answer, so it is better to report nothing.
+ * The id filter grows with the number of sensors, by about 25 characters each.
+ * Past this many it is dropped rather than risking a url the server truncates
+ * or rejects (commonly at 8 KB); availability is then reported for the whole
+ * service instead of the layer, which is a wrong answer, so it is better to
+ * report nothing.
  */
-const MAX_IDS_IN_FILTER = 300;
+const MAX_IDS_IN_FILTER = 100;
 
 /**
  * Run `worker` over `items`, at most `limit` at a time.
@@ -78,11 +79,16 @@ angular.module('anol.timeseries')
         /** @type {Set<AbortController>} */
         const inFlight = new Set();
 
+        /**
+         * Chained `eq` instead of `Datastream/id in (...)`: some FROST servers
+         * accept `in` but match nothing, silently answering a count of 0.
+         */
         function idFilter(datastreamIds) {
             if (datastreamIds.length === 0 || datastreamIds.length > MAX_IDS_IN_FILTER) {
                 return undefined;
             }
-            return `Datastream/id in (${datastreamIds.join(',')})`;
+            // return `Datastream/id in (${datastreamIds.join(',')})`;
+            return `(${datastreamIds.map(id => `Datastream/id eq ${id}`).join(' or ')})`;
         }
 
         /**
